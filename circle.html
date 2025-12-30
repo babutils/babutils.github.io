@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Build A Boat Utils</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0e14;
+  --panel:#111623;
+  --panel2:#151b2e;
+  --accent:#4fd1c5;
+  --accent2:#7aa2ff;
+  --text:#e6e9f0;
+  --muted:#9aa4bf;
+  --dropdown-bg:#0d1224;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial}
+body{background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+.app{display:grid;grid-template-columns:260px 1fr;height:100vh}
+.sidebar{background:var(--panel);border-right:1px solid #1e2440;display:flex;flex-direction:column}
+.sidebar-top{height:200px;position:relative;overflow:hidden;background:#111623}
+.sidebar-top::before{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(79,209,197,.35) 0%,rgba(17,22,35,.6) 40%,rgba(17,22,35,.95) 70%,rgba(17,22,35,1) 100%);z-index:2}
+.sidebar-top img{width:260px;height:160px;object-fit:cover;display:block;filter:brightness(.78) saturate(.95)}
+.sidebar-title{position:absolute;bottom:14px;left:16px;z-index:3}
+.sidebar-title h1{font-size:15px;margin:0}
+.sidebar-title p{font-size:12px;margin:2px 0 0;color:var(--muted)}
+.nav{padding:14px}
+.nav button{width:100%;background:none;border:none;color:var(--muted);padding:6px;border-radius:10px;text-align:left;cursor:pointer;font-size:14px;margin-bottom:6px}
+.nav button.active{background:var(--panel2);color:var(--text);outline:1px solid #232b55}
+.nav button:hover{background:#141a30;color:var(--text)}
+.main{padding:20px;overflow:auto}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.card{background:var(--panel);border-radius:14px;padding:16px;border:1px solid #1f2750}
+.grid{display:grid;grid-template-columns:1fr 360px;gap:18px;align-items:start}
+.controls label{display:block;color:var(--muted);font-size:13px;margin-top:10px}
+.controls input[type=number],.controls input[type=range],.controls select{width:100%;margin-top:6px;background:#0d1224;border:1px solid #252d5a;color:var(--text);padding:8px;border-radius:5px}
+.controls input[type=color]{width:100%;height:38px;padding:2px;border-radius:5px;border:1px solid #252d5a;background:#0d1224}
+.btn{margin-top:14px;padding:15px;border-radius:5px;border:none;background:#459c1e;font-weight:700;cursor:pointer;width:100%;color:#f5fff1;transition:background .15s ease,transform .1s ease}.btn:hover{background:#3f8f1b}.btn:active{background:#3a8218;transform:translateY(1px)}.btn:focus-visible{outline:2px solid rgba(245,255,241,.6);outline-offset:2px}
+.output{background:#060912;border:1px solid #1f2750;padding:12px;border-radius:5px;font-family:monospace;font-size:16px;white-space:pre-wrap;margin-top:12px;color:#dbeafe}
+.scene-card{height:auto;border-radius:12px;padding:0px;background:#060912;border:1px solid #111827;display:flex;flex-direction:column}
+#renderCanvas{flex:1;border-radius:8px;display:block;outline:none;background:transparent}
+.hint{color:var(--muted);font-size:13px;margin-top:8px}
+.small{font-size:13px;color:var(--muted)}
+.texture-select{position:relative;margin-top:10px}
+.texture-button{display:flex;gap:8px;align-items:center;width:100%;background:var(--dropdown-bg);border:1px solid #23283b;padding:8px;border-radius:8px;cursor:pointer}
+.texture-button img{width:40px;height:28px;object-fit:cover;border-radius:4px}
+@media (max-width:980px){
+  .app{grid-template-columns:1fr}
+  .grid{grid-template-columns:1fr;gap:12px}
+  .sidebar{order:2;height:220px}
+  .main{order:1}
+}
+
+.nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.material-icons {
+  font-size: 20px;
+}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+  <div class="sidebar-top">
+    <img src="pic.png" alt="sidebar image (260×160)">
+    <div class="sidebar-title">
+      <h1>Build A Boat Utils</h1>
+      <p>Various utilites to enhance your Babft experience.</p>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button class="active" data-page="visualizer">
+      <span class="material-icons">radio_button_unchecked</span>
+      Circle Builder
+    </button>
+
+    <button data-page="info">
+      <span class="material-icons">info</span>
+      Info
+    </button>
+
+    <button data-page="guide">
+      <span class="material-icons">menu_book</span>
+      Guides
+    </button>
+  </div>
+</aside>
+
+
+  <main class="main">
+    <div class="header">
+      <div style="font-size:18px;font-weight:700">Circle Builder (model viewer is inaccurate right now)</div>
+      <div style="display:flex;gap:10px;align-items:center">
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="scene-card card">
+        <canvas id="renderCanvas" touch-action="none"></canvas>
+      </div>
+
+      <div class="card controls">
+        <div class="texture-select" id="textureSelectRoot">
+          <div class="texture-button" id="textureButton">
+            <img id="selectedThumb" src="textures/wood.png" onerror="this.style.visibility='hidden'">
+            <div style="flex:1;text-align:left">
+              <div id="selectedName" style="font-weight:700">wood.png</div>
+              <div style="font-size:12px;color:var(--muted)">Click to choose texture</div>
+            </div>
+            <div style="opacity:.8;color:var(--muted)">▾</div>
+          </div>
+        </div>
+
+<label style="margin-top:10px">Color</label>
+        <input id="colorPicker" type="color" value="#8b5a2b">
+
+        <label style="margin-top:12px">Circle diameter (studs)</label>
+        <input id="diameter" type="number" value="10" min="0.0001" step="0.01">
+
+        <label>Block dimensions (x x x studs)</label>
+        <input id="blockWidth" type="number" value="2" min="0.0001" step="0.01">
+
+        <label># of parts</label>
+        <input id="smoothness" type="number" value="24" min="3" step="1">
+
+        <button id="generate" class="btn">Generate</button>
+
+        <div class="output" id="output">// results will appear here</div>
+      </div>
+    </div>
+
+    <section id="info" class="card" style="margin-top:18px;display:none">
+      <h3 style="margin:0 0 8px">Info</h3>
+      <div style="color:var(--muted);font-size:14px">Textures load from <span style="font-family:monospace">textures/</span>. Add files and update the filenames array in the code.</div>
+    </section>
+
+    <section id="guide" class="card" style="margin-top:18px;display:none">
+      <h3 style="margin:0 0 8px">Guide</h3>
+      <ul style="color:var(--muted);margin:0;padding-left:18px">
+        <li>Target width = 2 × innerRadius × tan(π / segments)</li>
+        <li>innerRadius = diameter / 2</li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+<script>
+const texturesList = ['planks.png','metal.png','plastic.png'];
+const textureSelectRoot = document.getElementById('textureSelectRoot');
+const textureButton = document.getElementById('textureButton');
+const selectedThumb = document.getElementById('selectedThumb');
+const selectedName = document.getElementById('selectedName');
+
+function openTextureDropdown(){
+  closeTextureDropdown();
+  const list = document.createElement('div'); list.className = 'texture-list';
+  texturesList.forEach(name=>{
+    const row = document.createElement('div'); row.className = 'texture-item';
+    const img = document.createElement('img'); img.src = 'textures/'+name; img.onerror = ()=>{ img.style.visibility='hidden' }
+    const meta = document.createElement('div'); meta.className = 'texture-meta';
+    const n = document.createElement('div'); n.className='texture-name'; n.textContent = name;
+    const s = document.createElement('div'); s.className='texture-sub'; s.textContent = 'textures/'+name;
+    meta.appendChild(n); meta.appendChild(s); row.appendChild(img); row.appendChild(meta);
+    row.addEventListener('click',()=>{
+      selectedTextureName = name;
+      selectedThumb.src='textures/'+name;
+      selectedThumb.style.visibility='visible';
+      selectedName.textContent = name;
+      applyTextureToRing(name);
+      closeTextureDropdown();
+    });
+    list.appendChild(row);
+  });
+  textureSelectRoot.appendChild(list);
+  document.addEventListener('click',outsideClick);
+  function outsideClick(e){ if(!textureSelectRoot.contains(e.target)){ closeTextureDropdown(); document.removeEventListener('click',outsideClick); } }
+  function closeTextureDropdown(){ const existing = textureSelectRoot.querySelector('.texture-list'); if(existing) existing.remove(); }
+}
+function closeTextureDropdown(){ const existing = textureSelectRoot.querySelector('.texture-list'); if(existing) existing.remove(); }
+textureButton.addEventListener('click', (e)=>{ e.stopPropagation(); const existing = textureSelectRoot.querySelector('.texture-list'); if(existing) closeTextureDropdown(); else openTextureDropdown(); });
+
+const canvas = document.getElementById('renderCanvas');
+const engine = new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true});
+const scene = new BABYLON.Scene(engine);
+scene.clearColor = new BABYLON.Color4(0.02,0.03,0.06,1);
+
+const camera = new BABYLON.ArcRotateCamera('cam', -Math.PI/2, Math.PI/3, 25, new BABYLON.Vector3(0,0,0), scene);
+camera.lowerRadiusLimit = 1;
+camera.upperRadiusLimit = 300;
+camera.wheelPrecision = 3;
+camera.panningSensibility = 0;
+camera.panningInertia = 0;
+camera.attachControl(canvas, true);
+
+const hemi = new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0,1,0), scene); hemi.intensity = 1.6;
+const dir = new BABYLON.DirectionalLight('d', new BABYLON.Vector3(-0.5,-1,0.5), scene); dir.position = new BABYLON.Vector3(100,200,100); dir.intensity = 0.9;
+
+let ringParent = new BABYLON.TransformNode('ring',scene);
+let currentMaterial = null;
+let selectedTextureName = texturesList[0] || null;
+let mapRoot = null;
+
+function makeMaterialFromTexture(name, colorHex){
+  const mat = new BABYLON.PBRMaterial('mat-'+(name||'plain'), scene);
+  if(name){
+    const tex = new BABYLON.Texture('textures/'+name, scene, true, false, BABYLON.Texture.TRILINEAR_SAMPLINGMODE);
+    tex.uScale = 0.25; tex.vScale = 0.25;
+    mat.albedoTexture = tex; mat.metallic = 0.3; mat.roughness = 0.6;
+  } else {
+    mat.roughness = 0.8;
+  }
+  if(colorHex){
+    const r = parseInt(colorHex.slice(1,3),16)/255;
+    const g = parseInt(colorHex.slice(3,5),16)/255;
+    const b = parseInt(colorHex.slice(5,7),16)/255;
+    mat.albedoColor = new BABYLON.Color3(r,g,b);
+  }
+  return mat;
+}
+
+function clearRing(){
+  try{ ringParent.getChildren().forEach(m=>{ try{ m.dispose(); }catch(e){} }); }catch(e){}
+  try{ ringParent.dispose(); }catch(e){}
+  ringParent = new BABYLON.TransformNode('ring',scene);
+}
+
+function create2StudTileTexture(scene){
+  const texSize = 512;
+  const dt = new BABYLON.DynamicTexture('gridTile', {width:texSize, height:texSize}, scene, false);
+  const ctx = dt.getContext();
+  ctx.fillStyle = '#1e2d3b';
+  ctx.fillRect(0,0,texSize,texSize);
+  ctx.strokeStyle = '#4d5c6c';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(0.5,0.5);
+  ctx.lineTo(texSize-0.5,0.5);
+  ctx.lineTo(texSize-0.5,texSize-0.5);
+  ctx.lineTo(0.5,texSize-0.5);
+  ctx.closePath();
+  ctx.stroke();
+  const minor = Math.round(texSize/8);
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+  ctx.lineWidth = 1.2;
+  for(let i=1;i<8;i++){
+    ctx.beginPath();
+    ctx.moveTo(i*minor + 0.5, 0.5);
+    ctx.lineTo(i*minor + 0.5, texSize-0.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0.5, i*minor + 0.5);
+    ctx.lineTo(texSize-0.5, i*minor + 0.5);
+    ctx.stroke();
+  }
+  dt.update();
+  dt.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+  dt.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+  const mat = new BABYLON.StandardMaterial('gridMat', scene);
+  mat.diffuseTexture = dt;
+  mat.specularColor = new BABYLON.Color3(0,0,0);
+  mat.backFaceCulling = false;
+  return {mat, dt};
+}
+
+let ground = null;
+function createFloor(size, tileSize){
+  if(ground){ ground.dispose(); ground = null; }
+  ground = BABYLON.MeshBuilder.CreateGround('floorGrid',{width:size, height:size}, scene);
+  const tile = create2StudTileTexture(scene);
+  ground.material = tile.mat;
+  tile.mat.diffuseTexture.uScale = size / tileSize;
+  tile.mat.diffuseTexture.vScale = size / tileSize;
+  ground.receiveShadows = true;
+  ground.position.y = 0;
+  ground.isPickable = false;
+  return ground;
+}
+
+createFloor(1000, 2);
+
+function loadMapOBJ(){
+  if(mapRoot){
+    try{ mapRoot.getChildMeshes().forEach(m=>m.dispose()); mapRoot.dispose(); }catch(e){}
+    mapRoot = null;
+  }
+  BABYLON.SceneLoader.ImportMesh("", "./", "map.obj", scene, function(meshes){
+    if(!meshes || meshes.length===0) return;
+    mapRoot = new BABYLON.TransformNode("mapRoot", scene);
+    meshes.forEach(m => { m.parent = mapRoot; });
+    let mins = null, maxs = null;
+    meshes.forEach(m=>{
+      try{
+        const b = m.getBoundingInfo().boundingBox;
+        const mn = b.minimumWorld;
+        const mx = b.maximumWorld;
+        if(!mins){ mins = mn.clone(); maxs = mx.clone(); }
+        else { mins.minimizeInPlace(mn); maxs.maximizeInPlace(mx); }
+      }catch(e){}
+    });
+    if(mins && maxs){
+      const center = mins.add(maxs).scale(0.5);
+      mapRoot.position = new BABYLON.Vector3(-center.x, -mins.y, -center.z);
+    } else {
+      mapRoot.position = new BABYLON.Vector3(0, -0.01, 0);
+    }
+    try{
+      mapRoot.getChildMeshes().forEach(m=>{
+        if(!m.material) m.material = makeMaterialFromTexture(null, '#888888');
+        m.receiveShadows = true;
+      });
+    }catch(e){}
+  }, null, function(scene, message, exception){
+    console.warn("OBJ load failed:", message, exception);
+  });
+}
+
+function buildCircle(diameter, blockWidth, segments, rotationOffsetDeg, materialName, colorHex){
+  clearRing();
+  if(!mapRoot) loadMapOBJ();
+  const innerRadius = diameter / 2;
+  const size = Math.max(0.0001, blockWidth);
+  const segCount = Math.max(3, Math.round(segments));
+  const theta = Math.PI / segCount;
+  const targetWidth = Math.max(0.0001, 2 * innerRadius * Math.tan(theta));
+  if(currentMaterial) try{ currentMaterial.dispose(false,true); }catch(e){}
+  currentMaterial = makeMaterialFromTexture(materialName, colorHex);
+  for(let i=0;i<segCount;i++){
+    const a = i*(2*Math.PI/segCount) + rotationOffsetDeg*Math.PI/180;
+    const cx = Math.cos(a) * innerRadius;
+    const cz = Math.sin(a) * innerRadius;
+    const mesh = BABYLON.MeshBuilder.CreateBox('box',{size:1}, scene);
+    mesh.scaling = new BABYLON.Vector3(targetWidth, size, size);
+    mesh.material = currentMaterial;
+    mesh.position = new BABYLON.Vector3(cx, size/2, cz);
+    mesh.rotation = new BABYLON.Vector3(0, -a + Math.PI/2, 0);
+    mesh.parent = ringParent;
+  }
+  camera.target = new BABYLON.Vector3(0, size/2, 0);
+  const defaultWidth = 2;
+  const oneSide = targetWidth - defaultWidth;
+  const twoSidesEach = oneSide / 2;
+  const rotation = 360 / segCount;
+  const dims_line = `DIMENSIONS = ${diameter} , ${targetWidth.toFixed(2)}`;
+  const one_side_line = `${oneSide >= 0 ? '+ ' : '-'}${Math.abs(oneSide).toFixed(2)}`;
+  const two_sides_line = `${twoSidesEach >= 0 ? '+ ' : '-'}${Math.abs(twoSidesEach).toFixed(2)}`;
+  const exportText =
+`scaling one side = ${one_side_line}
+scaling two sides = ${two_sides_line}
+Rotation = ${rotation.toFixed(2)}`;
+  document.getElementById('output').textContent = exportText;
+  return {segCount, rotation, targetWidth};
+}
+
+document.getElementById('generate').addEventListener('click', ()=>{
+  const diameter = Number(document.getElementById('diameter').value) || 0;
+  const blockWidth = Number(document.getElementById('blockWidth').value) || 0.01;
+  const smoothness = Number(document.getElementById('smoothness').value) || 0;
+  const color = document.getElementById('colorPicker').value;
+  if(smoothness < 3){ document.getElementById('output').textContent = 'Smoothness must be >= 3'; return; }
+  buildCircle(diameter, blockWidth, smoothness, 0, selectedTextureName, color);
+});
+
+function applyTextureToRing(name){
+  const color = document.getElementById('colorPicker').value;
+  if(!ringParent) return;
+  if(currentMaterial) try{ currentMaterial.dispose(false,true); }catch(e){}
+  currentMaterial = makeMaterialFromTexture(name, color);
+  ringParent.getChildren().forEach(m => { try{ m.material = currentMaterial; }catch(e){} });
+}
+
+document.getElementById('colorPicker').addEventListener('input', ()=>{ applyTextureToRing(selectedTextureName); });
+
+engine.runRenderLoop(()=>{ scene.render(); });
+window.addEventListener('resize', ()=>{ engine.resize(); });
+
+loadMapOBJ();
+selectedThumb.src = 'textures/' + (texturesList[0] || '');
+selectedName.textContent = texturesList[0] || 'none';
+selectedTextureName = texturesList[0] || null;
+document.getElementById('generate').click();
+</script>
+</body>
+</html>
